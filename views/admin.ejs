@@ -1,0 +1,52 @@
+<% if (editId && !record) { %><div class="empty">Data tidak ditemukan.</div><% } else { %>
+<div class="page-heading"><div><p class="eyebrow">Administrasi</p><h1><%= meta.title %>.</h1></div></div>
+<% if (section === 'periode') { %><p class="lead">Tetapkan aturan sebelum digunakan. Periode dikunci setelah keputusan kelompok disahkan agar dasar penilaian tetap konsisten.</p><% } %>
+<div class="admin-grid">
+<section class="panel" id="record"><h2><%= record ? 'Ubah data' : 'Tambah data' %></h2>
+<% if (isLocked) { %><p>Data ini berada pada periode yang sudah dikunci. Buat periode baru untuk proses berikutnya.</p><a href="<%= url('admin', { section }) %>">Kembali ke daftar</a>
+<% } else { %>
+<p class="hint">Kolom bertanda wajib harus diisi.</p>
+<%- postForm('save', url('admin', { section, ...(editId ? { edit: editId } : {}) })) %>
+<% for (const [field, label] of Object.entries(fields)) {
+    if (field === 'period_id') {
+        if (record) { %><p><strong>Periode</strong><br><%= (periodMap[record.period_id] && periodMap[record.period_id].name) || '' %></p><% }
+        else { %><%- selectField(field, label, periods.map(p => [p.id, p.name]), formInput, errors) %><% }
+    } else if (field === 'dpl_id' || field === 'lecturer_id') { %><%- selectField(field, label, dpls.map(u => [u.id, u.name]), formInput, errors) %>
+    <% } else if (field === 'lp2m_id') { %><%- selectField(field, label, lp2ms.map(u => [u.id, u.name]), formInput, errors) %>
+    <% } else if (field === 'leader_id') { %><%- selectField(field, label, students.map(u => [u.id, u.name]), formInput, errors) %>
+    <% } else if (field === 'role') { %><%- selectField(field, label, [['admin','Admin'],['dpl','Dosen Pembimbing (DPL)'],['lp2m','Dosen LP2M'],['mahasiswa','Ketua KKN (Mahasiswa)']], formInput, errors) %>
+    <% } else if (field === 'direction') { %><%- selectField(field, label, [['benefit','Benefit · nilai lebih besar lebih baik'],['cost','Cost · nilai lebih kecil lebih baik']], formInput, errors) %>
+    <% } else if (field === 'tie_break') { %><%- selectField(field, label, [['saw','TOPSIS tertinggi, lalu ID lokasi terkecil jika nilai sama'],['manual','Admin menetapkan dari kandidat seri']], formInput, errors, 'saw') %>
+    <% } else if (field === 'description') { %><div class="field"><label for="description"><%= label %> (opsional)</label><textarea id="description" name="description" maxlength="1000" rows="3"><%= oldVal(formInput, field) %></textarea><%- fieldError(field, errors) %></div>
+    <% } else {
+        const opts = {
+            candidate_limit: { type: 'number', min: 2, max: 10, step: 1, value: 3 },
+            weight: { type: 'number', min: '.0001', max: 999999, step: '.0001' },
+            password: { type: 'password', autocomplete: 'new-password', minlength: 12, maxlength: 72, required: !record },
+            email: { type: 'email', autocomplete: 'off', maxlength: 254 },
+            unit: { required: false, maxlength: 24 },
+            code: { maxlength: 24 },
+        }[field] || { maxlength: 120 };
+        %><%- inputField(field, label, formInput, errors, opts) %><%
+        if (field === 'password') { %><p class="hint"><%= record ? 'Kosongkan jika tidak mengganti kata sandi. ' : '' %>Gunakan 12 sampai 72 karakter.</p><% }
+    }
+} %>
+<div class="actions"><button class="button" type="submit"><%= record ? 'Simpan perubahan' : 'Tambah ' + meta.title %></button><% if (record) { %><a href="<%= url('admin', { section }) %>">Batal</a><% } %></div></form>
+<% } %></section>
+<section class="admin-list"><div class="section-heading"><h2>Daftar <%= meta.title.toLowerCase() %></h2><span><%= fmt(total) %> data</span></div>
+<% if (!records.length) { %><div class="empty"><p>Belum ada data. Isi formulir untuk menambahkan.</p></div>
+<% } else { %><%- tableStart('Daftar ' + meta.title) %>
+<thead><tr><th scope="col">Nama</th><th scope="col">Rincian</th><th scope="col">Tindakan</th></tr></thead><tbody>
+<% for (const row of records) { %><tr><th scope="row"><%= row.name %><% if (section === 'kelompok') { %><span class="cell-sub"><%= row.code %></span><% } %></th><td>
+<% if (section === 'pengguna') { %><%= row.email %><span class="cell-sub"><%= roleLabel(row.role) %></span><% if (row.auth_pending || row.disabled) { %><span class="cell-sub">Sinkronisasi akun belum selesai. Buka Ubah untuk mengulangi penyimpanan.</span><% } %>
+<% } else if (section === 'periode') { %><%= row.candidate_limit %> kandidat<span class="cell-sub"><%= row.tie_break === 'saw' ? 'Seri: TOPSIS tertinggi' : 'Seri: penetapan admin' %> · <%= row.locked_at ? 'Terkunci' : 'Dapat diatur' %></span>
+<% } else if (section === 'lokasi') { %><%= row.district %><span class="cell-sub"><%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span>
+<% } else if (section === 'kriteria') { %><%= row.direction.charAt(0).toUpperCase() + row.direction.slice(1) %> · Bobot <%= fmt(row.weight, 4) %><span class="cell-sub"><%= row.unit %> · <%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span>
+<% } else { %><%- statusBadge(row.status) %><span class="cell-sub"><%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span><% } %>
+</td><td class="record-actions"><a href="<%= url('admin', { section, edit: row.id }) %>">Ubah <span class="sr-only"><%= row.name %></span></a>
+<% if (section === 'kelompok') { %><a href="<%= url('group', { id: row.id }) %>">Buka kelompok</a><% } %>
+<details><summary>Hapus</summary><div class="delete-area"><p>Hapus <%= row.name %>? Data yang terhubung atau terkunci akan ditolak.</p><%- postForm('delete', url('admin', { section })) %><input type="hidden" name="record_id" value="<%= row.id %>"><%- confirmField('Saya konfirmasi penghapusan', 'delete-' + row.id) %><button class="button secondary" type="submit">Hapus data</button></form></div></details></td></tr><% } %>
+</tbody><%- tableEnd() %><% } %>
+<nav class="pagination" aria-label="Halaman data"><span>Halaman <%= offsetPage %></span><% if (offsetPage > 1) { %><a href="<%= url('admin', { section, p: offsetPage - 1 }) %>">Sebelumnya</a><% } if (offsetPage * 20 < total) { %><a href="<%= url('admin', { section, p: offsetPage + 1 }) %>">Berikutnya</a><% } %></nav>
+</section></div>
+<% } %>

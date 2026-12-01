@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> · GDSS KKN</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/vendor/gsap.min.js" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke isi utama</a>
+<% if (user && !['home', 'login', 'setup'].includes(page)) { %>
+<div class="workspace">
+<aside class="sidebar">
+<a class="brand" href="<%= url('dashboard') %>">GDSS <span>KKN</span></a>
+<p class="sidebar-caption">Pemilihan lokasi KKN</p>
+<nav aria-label="Navigasi utama">
+<a href="<%= url('dashboard') %>" <%- page === 'dashboard' ? 'aria-current="page"' : '' %>>Ringkasan</a>
+<a href="<%= url('groups') %>" <%- ['groups', 'group'].includes(page) ? 'aria-current="page"' : '' %>>Kelompok &amp; keputusan</a>
+<% if (user.role === 'admin') { %>
+<p class="nav-label">Administrasi</p>
+<% for (const [key, item] of Object.entries(adminSections)) { %>
+<a href="<%= url('admin', { section: key }) %>" <%- page === 'admin' && section === key ? 'aria-current="page"' : '' %>><%= item.title %></a>
+<% } } %>
+<a href="<%= url('profile') %>" <%- page === 'profile' ? 'aria-current="page"' : '' %>>Akun saya</a>
+</nav>
+<div class="sidebar-foot"><strong>TOPSIS + Borda</strong><p>GDSS: Penilaian mandiri 3 DM dan konsensus Borda.</p></div>
+</aside>
+<div class="workspace-body">
+<header class="topbar"><span><%= roleLabel(user.role) %></span><div class="user-menu"><a href="<%= url('profile') %>"><%= user.name %></a><%- postForm('logout', url('dashboard')) %><button class="text-button" type="submit">Keluar</button></form></div></header>
+<main id="main" class="content">
+<% } else { %>
+<header class="public-header"><a class="brand" href="<%= url('home') %>">GDSS <span>KKN</span></a><% if (page !== 'setup') { %><nav aria-label="Navigasi publik"><a href="<%= url('home') %>#cara">Cara pemilihan</a><a href="<%= url(user ? 'dashboard' : 'login') %>"><%= user ? 'Buka dashboard' : 'Masuk' %></a></nav><% } %></header>
+<main id="main" class="public-content">
+<% } %>
+<% if (notice) { %><div class="notice" role="status"><%= notice %></div><% } %>
+<% if (errors && Object.keys(errors).length > 0) { %><div class="error-summary" role="alert" tabindex="-1"><h2>Periksa kembali isian</h2><ul><% for (const [field, message] of Object.entries(errors)) { %><li><a href="#<%= field %>"><%= message %></a></li><% } %></ul></div><% } %>
+<%- body %>
+</main>
+<% if (user && !['home', 'login', 'setup'].includes(page)) { %></div></div><% } else { %><footer class="public-footer">GDSS KKN <span>Penilaian terukur. Keputusan bersama.</span></footer><% } %>
+</body>
+</html>

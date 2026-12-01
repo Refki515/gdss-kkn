@@ -1,0 +1,353 @@
+<a class="back-link" href="<%= url('groups') %>">Kembali ke daftar kelompok</a>
+
+<div class="page-heading">
+  <div>
+    <p class="eyebrow"><%= group.code %> · <%= group.period_name %></p>
+    <h1><%= group.name %>.</h1>
+  </div>
+  <%- statusBadge(group.status) %>
+</div>
+
+<dl class="inline-facts">
+  <div>
+    <dt>DPL (Akademik)</dt>
+    <dd><%= (dplUser && dplUser.name) || 'Dr. H. Ahmad Fauzi, M.Pd.' %> <span class="cell-sub"><%= statusDPL ? '✓ Penilaian Selesai' : 'Belum menilai' %></span></dd>
+  </div>
+  <div>
+    <dt>Dosen LP2M (Kebijakan)</dt>
+    <dd><%= (lp2mUser && lp2mUser.name) || 'Drs. Bambang Irawan, M.Si.' %> <span class="cell-sub"><%= statusLP2M ? '✓ Penilaian Selesai' : 'Belum menilai' %></span></dd>
+  </div>
+  <div>
+    <dt>Ketua KKN (Biaya/Posko)</dt>
+    <dd><%= (leaderUser && leaderUser.name) || (members[0] && members[0].name) || 'Rizky Pratama' %> <span class="cell-sub"><%= statusMhs ? '✓ Penilaian Selesai' : 'Belum menilai' %></span></dd>
+  </div>
+  <div>
+    <dt>Metode GDSS</dt>
+    <dd>TOPSIS + Borda</dd>
+  </div>
+</dl>
+
+<% if (isDM && group.status !== 'published') { %>
+<section class="section-block" id="scores">
+  <div class="section-heading">
+    <h2>Penilaian Lokasi Anda (<%= roleLabel(user.role) %>)</h2>
+    <span class="hint"><%= myCalc ? 'Penilaian sudah tersimpan. Anda dapat memperbarui nilai sebelum disahkan.' : 'Silakan isi penilaian untuk seluruh lokasi desa.' %></span>
+  </div>
+  <p>Skor benefit lebih besar lebih baik. Kriteria cost (jarak &amp; biaya) lebih kecil lebih baik. Isi seluruh sel matriks sebelum menyimpan.</p>
+
+  <% if (!locations.length || !criteria.length) { %>
+    <div class="empty">Admin perlu melengkapi data lokasi desa dan kriteria penilaian.</div>
+  <% } else { %>
+    <%- postForm('assess') %>
+    <%- tableStart('Matriks penilaian ' + roleLabel(user.role)) %>
+    <thead>
+      <tr>
+        <th scope="col">Lokasi Desa</th>
+        <% for (const c of criteria) { %>
+          <th scope="col"><%= c.name %><span class="cell-sub"><%= c.direction %> · <%= c.unit %></span></th>
+        <% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const loc of locations) { %>
+        <tr>
+          <th scope="row"><%= loc.name %><span class="cell-sub"><%= loc.district %></span></th>
+          <% for (const c of criteria) {
+            const field = `score-${loc.id}-${c.id}`;
+            const flatName = `score_${loc.id}_${c.id}`;
+            const value = input[flatName] ?? (input.scores && input.scores[loc.id] && input.scores[loc.id][c.id]) ?? (stored[loc.id] && stored[loc.id][c.id]) ?? '';
+          %>
+            <td>
+              <label class="sr-only" for="<%= field %>"><%= `${loc.name} / ${c.name}` %></label>
+              <input class="score-input" id="<%= field %>" type="number"
+                     name="<%= flatName %>"
+                     min="<%= c.direction === 'cost' ? '0.0001' : '0' %>"
+                     max="999999999" step="0.0001" required
+                     value="<%= typeof value !== 'object' ? value : '' %>"
+                     <%- errors && errors[field] ? `aria-invalid="true" aria-describedby="${field}-error"` : '' %>>
+              <%- fieldError(field, errors) %>
+            </td>
+          <% } %>
+        </tr>
+      <% } %>
+    </tbody>
+    <%- tableEnd() %>
+    <button class="button" type="submit">Simpan Penilaian <%= roleLabel(user.role) %> &amp; Hitung TOPSIS</button>
+    </form>
+  <% } %>
+</section>
+<% } %>
+
+<section class="section-block" id="borda-consensus">
+  <div class="section-heading">
+    <h2>Keputusan Kelompok (Metode Borda)</h2>
+    <span class="hint"><%= allDMComplete ? 'Konsensus 3 Decision Maker Lengkap' : 'Progres: Menunggu kelengkapan penilaian 3 Decision Maker' %></span>
+  </div>
+
+  <% if (!bordaCalc || !bordaCalc.borda.length) { %>
+    <div class="empty">
+      <h3>Konsensus Belum Tersedia</h3>
+      <p>Hasil konsensus Borda akan dihitung otomatis setelah Decision Maker mengisi penilaian matriks.</p>
+    </div>
+  <% } else { %>
+    <%- tableStart('Rekapitulasi Poin Borda dan Keputusan Kelompok') %>
+    <thead>
+      <tr>
+        <th scope="col">Peringkat Akhir</th>
+        <th scope="col">Alternatif Lokasi Desa</th>
+        <th scope="col">Ketua KKN<span class="cell-sub">Peringkat &amp; Poin</span></th>
+        <th scope="col">Dosen LP2M<span class="cell-sub">Peringkat &amp; Poin</span></th>
+        <th scope="col">DPL<span class="cell-sub">Peringkat &amp; Poin</span></th>
+        <th scope="col">Total Poin Borda</th>
+        <th scope="col">Nilai Borda</th>
+        <th scope="col">Rata-rata TOPSIS (<i>V<sub>i</sub></i>)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const row of bordaCalc.borda) {
+        const loc = locationMap[row.location_id] || { name: 'Lokasi ' + row.location_id, district: '' };
+      %>
+      <tr class="<%= Number(row.rank) === 1 ? 'borda-winner-row' : '' %>">
+        <td class="numeric"><strong><%= row.rank %></strong></td>
+        <th scope="row"><%= loc.name %><span class="cell-sub"><%= loc.district %></span></th>
+        <td class="numeric"><%= row.dm_ranks.mahasiswa !== undefined ? `Rank ${row.dm_ranks.mahasiswa} (${row.dm_points.mahasiswa} poin)` : '-' %></td>
+        <td class="numeric"><%= row.dm_ranks.lp2m !== undefined ? `Rank ${row.dm_ranks.lp2m} (${row.dm_points.lp2m} poin)` : '-' %></td>
+        <td class="numeric"><%= row.dm_ranks.dpl !== undefined ? `Rank ${row.dm_ranks.dpl} (${row.dm_points.dpl} poin)` : '-' %></td>
+        <td class="numeric"><strong><%= fmt(row.total_points) %></strong></td>
+        <td class="numeric"><%= fmt(row.nilai_borda, 4) %></td>
+        <td class="numeric"><%= fmt(row.avg_score, 4) %></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" colspan="5">Total Seluruh Poin Borda</th>
+        <td class="numeric"><strong><%= fmt(bordaCalc.total_all_points) %></strong></td>
+        <td class="numeric">1,0000</td>
+        <td></td>
+      </tr>
+    </tfoot>
+    <%- tableEnd() %>
+
+    <% const winner = bordaCalc.borda[0]; const winnerLoc = locationMap[winner.location_id] || {}; %>
+    <div class="decision">
+      <p class="eyebrow"><%= group.status === 'published' ? 'KEPUTUSAN KELOMPOK TELAH DISAHKAN' : 'REKOMENDASI KONSENSUS BORDA' %></p>
+      <h3><%= winnerLoc.name || 'Desa Terpilih' %></h3>
+      <p><%= winnerLoc.district || '' %> · Total <%= fmt(winner.total_points) %> Poin Borda (Nilai Borda: <%= fmt(winner.nilai_borda, 4) %>) · Rata-rata TOPSIS (<i>V<sub>i</sub></i>): <%= fmt(winner.avg_score, 4) %></p>
+      <% if (group.published_at) { %>
+        <p class="hint">Disahkan oleh Administrator pada <%= formatDateTimeId(group.published_at) %> WIB.</p>
+      <% } %>
+    </div>
+
+    <div class="panel" id="borda">
+      <h3>Persetujuan Hasil Konsensus Borda</h3>
+      <p class="hint">Setiap pengambil keputusan meninjau peringkat Borda dan memberikan persetujuan sebelum keputusan disahkan oleh Admin (<%= accCount %>/3 DM telah menyetujui).</p>
+      <dl class="inline-facts">
+        <div>
+          <dt>DPL</dt>
+          <dd><%= accDpl ? `✓ Disetujui (${formatShortDateId(accDpl)})` : 'Menunggu persetujuan' %></dd>
+        </div>
+        <div>
+          <dt>Dosen LP2M</dt>
+          <dd><%= accLp2m ? `✓ Disetujui (${formatShortDateId(accLp2m)})` : 'Menunggu persetujuan' %></dd>
+        </div>
+        <div>
+          <dt>Ketua KKN (Mahasiswa)</dt>
+          <dd><%= accMhs ? `✓ Disetujui (${formatShortDateId(accMhs)})` : 'Menunggu persetujuan' %></dd>
+        </div>
+      </dl>
+      <% if (isDM && allDMComplete && group.status !== 'published') { %>
+        <% if (!myAcc) { %>
+          <%- postForm('acc_borda') %>
+          <button class="button" type="submit">Setujui Hasil Konsensus Borda</button>
+          </form>
+        <% } else { %>
+          <%- postForm('cancel_acc_borda') %>
+          <button class="button secondary" type="submit">Batalkan Persetujuan Saya</button>
+          </form>
+        <% } %>
+      <% } else if (isDM && !allDMComplete) { %>
+        <p class="hint">Tombol persetujuan aktif setelah ketiga Decision Maker melengkapi penilaian TOPSIS.</p>
+      <% } %>
+    </div>
+  <% } %>
+
+  <% if (user.role === 'admin') { %>
+    <div class="admin-controls" id="voting">
+      <h3>Pengesahan Keputusan oleh Admin</h3>
+      <% if (group.status !== 'published') { %>
+        <p class="hint">Status persetujuan DM: <strong><%= accCount %> dari 3</strong> Decision Maker telah menyetujui hasil Borda.</p>
+        <%- postForm('publish') %><%- confirmField('Saya sudah memeriksa hasil konsensus Borda dari ketiga Decision Maker dan mengesahkan lokasi ini.', 'ratify-confirm') %>
+        <button class="button" type="submit">Sahkan &amp; Publikasikan Keputusan Kelompok</button>
+        </form>
+      <% } else { %>
+        <p>Keputusan kelompok telah resmi disahkan dan dipublikasikan.</p>
+        <%- postForm('unpublish') %><%- confirmField('Batalkan publikasi untuk membuka kembali proses penilaian.', 'unpublish-confirm') %>
+        <button class="button secondary" type="submit">Batalkan Publikasi</button>
+        </form>
+      <% } %>
+    </div>
+  <% } %>
+</section>
+
+<section class="section-block">
+  <div class="section-heading">
+    <h2>Perbandingan Penilaian Individual (Metode TOPSIS)</h2>
+    <span class="hint">Hasil analisis mandiri 3 Decision Maker sebelum konsensus Borda</span>
+  </div>
+
+  <div class="dm-comparison-grid">
+    <% for (const [role, dm] of Object.entries(dmCalcs)) { const calc = dm.calculation; %>
+    <div class="panel dm-panel">
+      <h3><%= dm.label %></h3>
+      <% if (!calc) { %>
+        <p class="hint">Penilaian belum diisi oleh <%= dm.label %>.</p>
+      <% } else { %>
+        <%- tableStart('Peringkat TOPSIS ' + dm.label) %>
+        <thead>
+          <tr>
+            <th scope="col">Rank</th>
+            <th scope="col">Lokasi</th>
+            <th scope="col">Nilai <i>V<sub>i</sub></i></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (const item of calc.ranking) { const l = locationMap[item.location_id] || {}; %>
+          <tr>
+            <td class="numeric"><%= item.rank %></td>
+            <th scope="row"><%= l.name || '' %></th>
+            <td class="numeric"><%= fmt(item.score, 4) %></td>
+          </tr>
+          <% } %>
+        </tbody>
+        <%- tableEnd() %>
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+
+  <% if (myCalc) { %>
+  <details class="calculation">
+    <summary>Lihat Rincian Rumus TOPSIS Anda (<%= roleLabel(user.role) %>)</summary>
+    <p>Normalisasi Vektor: <i>r</i><sub>ij</sub> = <i>x</i><sub>ij</sub> / &radic;&Sigma;<i>x</i><sub>ij</sub><sup>2</sup>. Matriks Terbobot: <i>y</i><sub>ij</sub> = <i>w</i><sub>j</sub> &times; <i>r</i><sub>ij</sub>. Nilai Preferensi: <i>V</i><sub>i</sub> = <i>D</i><sup>&minus;</sup><sub>i</sub> / (<i>D</i><sup>+</sup><sub>i</sub> + <i>D</i><sup>&minus;</sup><sub>i</sub>).</p>
+
+    <%- tableStart('Kriteria, Bobot, dan Solusi Ideal (A+ / A−)') %>
+    <thead>
+      <tr>
+        <th scope="col">Kriteria</th>
+        <th scope="col">Jenis</th>
+        <th scope="col">Bobot</th>
+        <th scope="col">Ideal Positif (<i>A</i><sup>+</sup>)</th>
+        <th scope="col">Ideal Negatif (<i>A</i><sup>&minus;</sup>)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const c of myCalc.criterion_data) { const ref = myCalc.criteria[c.id]; %>
+      <tr>
+        <th scope="row"><%= c.name %></th>
+        <td><%= c.direction %></td>
+        <td class="numeric"><%= fmt(c.weight, 2) %>%</td>
+        <td class="numeric"><%= fmt(ref.ideal_pos, 4) %></td>
+        <td class="numeric"><%= fmt(ref.ideal_neg, 4) %></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <%- tableEnd() %>
+
+    <%- tableStart('Jarak Solusi Ideal (D+ / D−) dan Nilai Preferensi TOPSIS') %>
+    <thead>
+      <tr>
+        <th scope="col">Peringkat</th>
+        <th scope="col">Alternatif Desa</th>
+        <th scope="col">Jarak <i>D</i><sup>+</sup></th>
+        <th scope="col">Jarak <i>D</i><sup>&minus;</sup></th>
+        <th scope="col">Nilai Preferensi (<i>V</i><sub>i</sub>)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const rank of myCalc.ranking) { const l = locationMap[rank.location_id]; %>
+      <tr>
+        <td class="numeric"><strong><%= rank.rank %></strong></td>
+        <th scope="row"><%= l.name %></th>
+        <td class="numeric"><%= fmt(rank.d_plus, 4) %></td>
+        <td class="numeric"><%= fmt(rank.d_minus, 4) %></td>
+        <td class="numeric"><strong><%= fmt(rank.score, 4) %></strong></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <%- tableEnd() %>
+
+    <% for (const rank of myCalc.ranking) { const l = locationMap[rank.location_id]; %>
+    <h3>Rincian Matriks <%= l.name %></h3>
+    <%- tableStart('Rincian TOPSIS ' + l.name) %>
+    <thead>
+      <tr>
+        <th scope="col">Kriteria</th>
+        <th scope="col">Nilai Mentah (<i>X</i>)</th>
+        <th scope="col">Ternormalisasi (<i>R</i>)</th>
+        <th scope="col">Terbobot (<i>Y</i>)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const c of myCalc.criterion_data) { const val = myCalc.values[rank.location_id][c.id]; %>
+      <tr>
+        <th scope="row"><%= c.name %></th>
+        <td class="numeric"><%= fmt(val.value, 2) %></td>
+        <td class="numeric"><%= fmt(val.normalized, 4) %></td>
+        <td class="numeric"><%= fmt(val.weighted, 4) %></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" colspan="3">Jarak <i>D</i><sup>+</sup> = <%= fmt(rank.d_plus, 4) %> · Jarak <i>D</i><sup>&minus;</sup> = <%= fmt(rank.d_minus, 4) %> · Nilai Preferensi (<i>V</i><sub>i</sub>)</th>
+        <td class="numeric"><strong><%= fmt(rank.score, 4) %></strong></td>
+      </tr>
+    </tfoot>
+    <%- tableEnd() %>
+    <% } %>
+  </details>
+  <% } %>
+</section>
+
+<section class="section-block" id="user_id">
+  <div class="section-heading">
+    <h2>Anggota Kelompok</h2>
+    <span class="hint"><%= members.length %> Mahasiswa terdaftar</span>
+  </div>
+  <% if (!members.length) { %>
+    <div class="empty">Belum ada anggota mahasiswa dalam kelompok ini.</div>
+  <% } else { %>
+    <%- tableStart('Anggota kelompok') %>
+    <thead>
+      <tr>
+        <th scope="col">Nama</th>
+        <th scope="col">Email</th>
+        <% if (user.role === 'admin') { %><th scope="col">Tindakan</th><% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const member of members) { %>
+        <tr>
+          <th scope="row"><%= member.name %></th>
+          <td><%= member.email %></td>
+          <% if (user.role === 'admin') { %>
+            <td>
+              <%- postForm('remove_member') %>
+              <input type="hidden" name="user_id" value="<%= member.id %>">
+              <button class="text-button" type="submit">Keluarkan <span class="sr-only"><%= member.name %></span></button>
+              </form>
+            </td>
+          <% } %>
+        </tr>
+      <% } %>
+    </tbody>
+    <%- tableEnd() %>
+  <% } %>
+
+  <% if (user.role === 'admin' && availableStudents.length > 0) { %>
+    <%- postForm('add_member', null, 'filter-form') %><%- selectField('user_id', 'Tambah Mahasiswa', availableStudents.map(s => [s.id, s.label]), input, errors) %>
+      <button class="button secondary" type="submit">Tambah ke Kelompok</button>
+    </form>
+  <% } %>
+</section>

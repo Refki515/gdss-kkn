@@ -1,0 +1,5 @@
+<% if (!groups || groups.length === 0) { %><div class="empty"><h2>Belum ada kelompok</h2><p><%= user.role === 'admin' ? 'Buat periode dan kelompok melalui menu administrasi.' : 'Admin belum menambahkan kelompok yang dapat kamu akses.' %></p></div>
+<% } else { %><%- tableStart('Daftar kelompok dan status keputusan') %>
+<thead><tr><th scope="col">Kelompok</th><th scope="col">Periode</th><th scope="col">Anggota</th><th scope="col">Status</th><th scope="col">Akses</th></tr></thead><tbody>
+<% for (const row of groups) { %><tr><th scope="row"><a href="<%= url('group', { id: row.id }) %>"><%= row.code %></a><span class="cell-sub"><%= row.name %></span></th><td><%= row.period_name %></td><td class="numeric"><%= fmt(row.member_count) %></td><td><%- statusBadge(row.status) %></td><td><a href="<%= url('group', { id: row.id }) %>">Buka <span class="sr-only"><%= row.code %></span></a></td></tr><% } %>
+</tbody><%- tableEnd() %><% } %>

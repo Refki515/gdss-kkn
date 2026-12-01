@@ -1,0 +1,8 @@
+<div class="page-heading"><div><p class="eyebrow">Pengaturan akun</p><h1>Akun saya.</h1></div></div>
+<div class="two-columns"><section class="panel"><h2>Identitas akun</h2><dl class="rule-list"><dt>Nama</dt><dd><%= user.name %></dd><dt>Email</dt><dd><%= user.email %></dd><dt>Peran</dt><dd><%= roleLabel(user.role) %></dd></dl><p class="hint">Perubahan nama, email, dan penugasan dikelola admin.</p></section>
+<section class="panel"><h2>Ganti kata sandi</h2><p class="hint">Gunakan 12 sampai 72 karakter. Setelah disimpan, masuk kembali dengan kata sandi baru.</p>
+<%- postForm('password', url('profile')) %>
+<%- inputField('current_password', 'Kata sandi saat ini', input, errors, { type: 'password', autocomplete: 'current-password' }) %>
+<%- inputField('password', 'Kata sandi baru', input, errors, { type: 'password', autocomplete: 'new-password', minlength: 12, maxlength: 72 }) %>
+<%- inputField('password_confirmation', 'Ulangi kata sandi baru', input, errors, { type: 'password', autocomplete: 'new-password', minlength: 12, maxlength: 72 }) %>
+<button class="button" type="submit">Simpan kata sandi</button></form></section></div>

@@ -1,0 +1,23 @@
+<div class="login-stage">
+<div class="login-backdrop" aria-hidden="true">
+<img class="login-bg-img" src="assets/img/login-kkn.jpg" alt="" width="1376" height="768" fetchpriority="high" decoding="sync">
+</div>
+<div class="login-layout"><section><p class="eyebrow">Portal Pengambil Keputusan</p><h1>Masuk.<br><span>Lanjutkan keputusan.</span></h1><p>Gunakan akun yang diberikan administrator. Menu dan hak akses menyesuaikan peran Anda.</p><a href="<%= url('home') %>">Kembali ke halaman awal</a></section>
+<section class="panel login-panel"><h2 id="login-title">Masuk ke GDSS KKN</h2>
+<%- postForm('login', url('login')) %>
+<%- inputField('email', 'Email', input, errors, { type: 'email', autocomplete: 'username', maxlength: 254 }) %>
+<%- inputField('password', 'Kata sandi', input, errors, { type: 'password', autocomplete: 'current-password', maxlength: 72 }) %>
+<button type="button" class="text-button password-toggle" data-password="password" aria-pressed="false">Tampilkan kata sandi</button>
+<button class="button full" type="submit">Masuk</button>
+</form>
+<div class="note demo-accounts">
+<p class="demo-accounts-title"><strong>Akun Simulasi Demo (Password: <code>DemoKKN!2026</code>):</strong></p>
+<ul class="demo-accounts-list">
+<li><code>admin@kkn.test</code> · Administrator</li>
+<li><code>dpl@kkn.test</code> · Dosen Pembimbing Lapangan (DPL)</li>
+<li><code>lp2m@kkn.test</code> · Dosen / Koordinator LP2M</li>
+<li><code>mahasiswa@kkn.test</code> · Ketua Kelompok KKN (Mahasiswa)</li>
+</ul>
+</div>
+<p class="hint">Belum memiliki akun atau lupa kata sandi? Hubungi admin pengelola KKN.</p></section></div>
+</div>

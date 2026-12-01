@@ -1,0 +1,11 @@
+<div class="page-heading"><div><p class="eyebrow">Dashboard · <%= roleLabel(user.role) %></p><h1>Ringkasan kegiatan.</h1></div><a class="button secondary" href="<%= url('groups') %>">Lihat semua kelompok</a></div>
+<p class="lead"><%= ({
+  admin: 'Kelola data master lokasi, kriteria & bobot, pantau penilaian 3 Decision Maker, dan sahkan hasil konsensus.',
+  dpl: 'Berikan penilaian lokasi desa berdasarkan kelayakan akademik dan kondisi lapangan.',
+  lp2m: 'Berikan penilaian lokasi desa berdasarkan kesesuaian kebijakan kampus dan program pengabdian.',
+  mahasiswa: 'Berikan penilaian lokasi desa berdasarkan kebutuhan kelompok, posko, dan biaya operasional.'
+}[user.role] || 'Pantau hasil rekomendasi dan keputusan kelompok KKN Anda.') %></p>
+<dl class="stats"><div><dt>Kelompok KKN</dt><dd><%= fmt(Object.values(stats).reduce((a, b) => a + b, 0)) %></dd></div><div><dt>Konsensus siap</dt><dd><%= fmt(stats.open || 0) %></dd></div><div><dt>Keputusan disahkan</dt><dd><%= fmt(stats.published || 0) %></dd></div></dl>
+<section><div class="section-heading"><h2>Kelompok KKN</h2><span class="hint">Maksimal 8 kelompok</span></div>
+<%- include('group-list', { groups }) %></section>
+<div class="note"><h2>Alur Keputusan GDSS</h2><p>Penilaian 3 DM (DPL, LP2M, Mahasiswa) → Perhitungan TOPSIS Individual → Konsensus Metode Borda → Pengesahan Admin.</p></div>

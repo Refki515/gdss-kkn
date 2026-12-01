@@ -1,0 +1,24 @@
+<section class="hero">
+<div class="hero-backdrop" aria-hidden="true">
+<img class="hero-bg-img" src="assets/img/hero-kkn.jpg" alt="" width="1376" height="768" fetchpriority="high" decoding="sync">
+</div>
+<div class="hero-inner">
+<p class="eyebrow">Penilaian TOPSIS · Konsensus Borda · GDSS</p>
+<h1>Pilih lokasi KKN.<br><span>Putuskan bersama.</span></h1>
+<p class="hero-copy">Sistem Pendukung Keputusan Kelompok (GDSS) pemilihan lokasi KKN berbasis metode TOPSIS dan Metode Borda.</p>
+<a class="button" href="<%= url(user ? 'dashboard' : 'login') %>"><%= user ? 'Buka Dashboard' : 'Masuk ke Sistem' %></a>
+</div>
+</section>
+<div class="home-columns">
+<section id="cara" class="home-section"><h2>Tahapan Pemilihan GDSS</h2><ol class="steps">
+<li><strong>Penilaian Mandiri 3 Decision Maker</strong><p>DPL, Dosen LP2M, dan Ketua Kelompok Mahasiswa memberikan penilaian pada matriks kriteria desa.</p></li>
+<li><strong>Perangkingan Individual (TOPSIS)</strong><p>Normalisasi vektor, matriks terbobot, solusi ideal positif/negatif, dan jarak Euclidean dihitung untuk menghasilkan ranking mandiri tiap DM.</p></li>
+<li><strong>Konsensus Kelompok (Metode Borda)</strong><p>Peringkat masing-masing DM dikonversi menjadi poin Borda dan diakumulasikan untuk menentukan alternatif terbaik.</p></li>
+<li><strong>Pengesahan Keputusan</strong><p>Administrator memeriksa transparansi konsensus dan mengesahkan keputusan akhir lokasi KKN terpilih.</p></li>
+</ol></section>
+<section class="home-section"><h2>Peran dan Aturan Keputusan</h2><dl class="rule-list">
+<dt>3 Decision Maker Sejajar</dt><dd>DPL (Akademik &amp; Lapangan), Dosen LP2M (Kebijakan Kampus), dan Mahasiswa (Biaya &amp; Posko Kelompok).</dd>
+<dt>Metode Borda</dt><dd>Peringkat 1 mendapat poin tertinggi hingga peringkat terbawah. Alternatif dengan total poin Borda tertinggi menjadi pemenang.</dd>
+<dt>Pemecah Seri Objektif</dt><dd>Jika poin Borda sama, akumulasi nilai preferensi TOPSIS tertinggi dari ketiga DM menjadi pemutus seri.</dd>
+<dt>Transparansi Penuh</dt><dd>Seluruh pihak dapat melihat rincian normalisasi, solusi ideal, jarak D+/D-, perbandingan ranking, dan akumulasi poin Borda.</dd>
+</dl></section></div>

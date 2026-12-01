@@ -1,0 +1,15 @@
+{
+  "name": "gdss-kkn-node",
+  "version": "1.0.0",
+  "description": "Sistem Pendukung Keputusan Kelompok (GDSS) Pemilihan Lokasi KKN - Node.js + Express + Firebase",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/run.js"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.1",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  }
+}
