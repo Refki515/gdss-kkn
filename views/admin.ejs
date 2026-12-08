@@ -22,6 +22,9 @@
         const opts = {
             candidate_limit: { type: 'number', min: 2, max: 10, step: 1, value: 3 },
             weight: { type: 'number', min: '.0001', max: 999999, step: '.0001' },
+            weight_dpl: { type: 'number', min: '.0001', max: 999999, step: '.0001', required: false },
+            weight_lp2m: { type: 'number', min: '.0001', max: 999999, step: '.0001', required: false },
+            weight_mahasiswa: { type: 'number', min: '.0001', max: 999999, step: '.0001', required: false },
             password: { type: 'password', autocomplete: 'new-password', minlength: 12, maxlength: 72, required: !record },
             email: { type: 'email', autocomplete: 'off', maxlength: 254 },
             unit: { required: false, maxlength: 24 },
@@ -29,6 +32,7 @@
         }[field] || { maxlength: 120 };
         %><%- inputField(field, label, formInput, errors, opts) %><%
         if (field === 'password') { %><p class="hint"><%= record ? 'Kosongkan jika tidak mengganti kata sandi. ' : '' %>Gunakan 12 sampai 72 karakter.</p><% }
+        if (field === 'weight_mahasiswa') { %><p class="hint">Kosongkan bobot peran jika ingin mengikuti bobot default yang sejajar untuk semua Decision Maker.</p><% }
     }
 } %>
 <div class="actions"><button class="button" type="submit"><%= record ? 'Simpan perubahan' : 'Tambah ' + meta.title %></button><% if (record) { %><a href="<%= url('admin', { section }) %>">Batal</a><% } %></div></form>
@@ -41,7 +45,12 @@
 <% if (section === 'pengguna') { %><%= row.email %><span class="cell-sub"><%= roleLabel(row.role) %></span><% if (row.auth_pending || row.disabled) { %><span class="cell-sub">Sinkronisasi akun belum selesai. Buka Ubah untuk mengulangi penyimpanan.</span><% } %>
 <% } else if (section === 'periode') { %><%= row.candidate_limit %> kandidat<span class="cell-sub"><%= row.tie_break === 'saw' ? 'Seri: TOPSIS tertinggi' : 'Seri: penetapan admin' %> · <%= row.locked_at ? 'Terkunci' : 'Dapat diatur' %></span>
 <% } else if (section === 'lokasi') { %><%= row.district %><span class="cell-sub"><%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span>
-<% } else if (section === 'kriteria') { %><%= row.direction.charAt(0).toUpperCase() + row.direction.slice(1) %> · Bobot <%= fmt(row.weight, 4) %><span class="cell-sub"><%= row.unit %> · <%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span>
+<% } else if (section === 'kriteria') {
+  const wDpl = Number(row.weight_dpl ?? row.weight);
+  const wLp2m = Number(row.weight_lp2m ?? row.weight);
+  const wMhs = Number(row.weight_mahasiswa ?? row.weight);
+  const samePerDm = Math.abs(wDpl - Number(row.weight)) < 1e-8 && Math.abs(wLp2m - Number(row.weight)) < 1e-8 && Math.abs(wMhs - Number(row.weight)) < 1e-8;
+%><%= row.direction.charAt(0).toUpperCase() + row.direction.slice(1) %> · Bobot <%= fmt(row.weight, 4) %><span class="cell-sub"><%= samePerDm ? 'Sejajar semua DM' : `DPL ${fmt(wDpl, 2)} · LP2M ${fmt(wLp2m, 2)} · Mhs ${fmt(wMhs, 2)}` %> · <%= row.unit %> · <%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span>
 <% } else { %><%- statusBadge(row.status) %><span class="cell-sub"><%= (periodMap[row.period_id] && periodMap[row.period_id].name) || '' %></span><% } %>
 </td><td class="record-actions"><a href="<%= url('admin', { section, edit: row.id }) %>">Ubah <span class="sr-only"><%= row.name %></span></a>
 <% if (section === 'kelompok') { %><a href="<%= url('group', { id: row.id }) %>">Buka kelompok</a><% } %>

@@ -3,7 +3,7 @@
 const assert = require('node:assert');
 const { Topsis } = require('../lib/topsis');
 const { decimalValue, FormError } = require('../lib/helpers');
-const { assessGroup } = require('../lib/decision');
+const { assessGroup, criterionWeightForRole } = require('../lib/decision');
 
 let checks = 0;
 function check(cond, name) {
@@ -79,6 +79,21 @@ check(
   bordaTest.results[0].location_id === 2 && bordaTest.results[0].total_points === 17 &&
   bordaTest.results[1].location_id === 1 && bordaTest.results[1].total_points === 16,
   'Konsensus Borda TOPSIS (Karang Mulyo #1, Tirto Rejo #2)'
+);
+
+const legacyCrit = { id: 1, weight: 20 };
+const customCrit = { id: 1, weight: 20, weight_dpl: 35, weight_lp2m: 20, weight_mahasiswa: 10 };
+check(
+  criterionWeightForRole(legacyCrit, 'dpl') === 20 &&
+  criterionWeightForRole(legacyCrit, 'lp2m') === 20 &&
+  criterionWeightForRole(legacyCrit, 'mahasiswa') === 20,
+  'Fallback bobot default sejajar untuk semua DM'
+);
+check(
+  criterionWeightForRole(customCrit, 'dpl') === 35 &&
+  criterionWeightForRole(customCrit, 'lp2m') === 20 &&
+  criterionWeightForRole(customCrit, 'mahasiswa') === 10,
+  'Pembacaan bobot kriteria berbeda per peran DM'
 );
 
 console.log(`${checks} pemeriksaan unit Node.js lulus.`);

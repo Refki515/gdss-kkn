@@ -246,7 +246,7 @@
       <tr>
         <th scope="row"><%= c.name %></th>
         <td><%= c.direction %></td>
-        <td class="numeric"><%= fmt(c.weight, 2) %>%</td>
+        <td class="numeric"><%= fmt(c.effective_weight ?? c.weight, 2) %>%</td>
         <td class="numeric"><%= fmt(ref.ideal_pos, 4) %></td>
         <td class="numeric"><%= fmt(ref.ideal_neg, 4) %></td>
       </tr>
