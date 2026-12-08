@@ -10,7 +10,7 @@ const ejs = require('ejs');
 const { FirebaseError, FirebaseStore, FirebaseAuth } = require('./lib/firebase');
 const {
   FormError, AccessError, url, requireAdmin, verifyCsrf, textValue, idValue,
-  records, findRecord, freshActor, getGroup, visibleGroups, groupMembers,
+  records, findRecord, freshActor, getGroup, visibleGroups, groupMembers, logAudit,
 } = require('./lib/helpers');
 const {
   groupDmCalculations, groupBordaCalculation, assessGroup, accBorda,
@@ -177,32 +177,71 @@ async function handleApp(req, res) {
           }
           if (page === 'profile' && action === 'password') {
             await changePassword(db, authClient, user, input);
+            await logAudit(db, user, {
+              action,
+              activity: 'Mengganti kata sandi akun',
+              status: 'Selesai',
+            });
             req.session.user_id = null;
             req.session.session_version = null;
             req.session.notice = 'Kata sandi berhasil diganti. Masuk kembali dengan kata sandi baru.';
             return res.redirect(303, url('login'));
           } else if (page === 'group') {
             const groupId = Number(group.id);
+            const gLabel = `${group.code} (${group.name})`;
+            let auditMeta = null;
             if (action === 'assess') {
               await assessGroup(db, user, groupId, input);
+              auditMeta = { activity: `Mengirim penilaian TOPSIS pada ${gLabel}`, status: 'Selesai' };
             } else if (action === 'acc_borda' || action === 'cancel_acc_borda') {
               await accBorda(db, user, groupId, action === 'cancel_acc_borda');
+              auditMeta = action === 'acc_borda'
+                ? { activity: `Menyetujui hasil konsensus Borda pada ${gLabel}`, status: 'Disetujui' }
+                : { activity: `Membatalkan persetujuan hasil Borda pada ${gLabel}`, status: 'Dibatalkan' };
             } else if (['open', 'close', 'publish', 'unpublish', 'resolve'].includes(action)) {
               if (input.confirm !== '1') fail('confirm', 'Centang konfirmasi untuk melanjutkan.');
               await changeVoting(db, user, groupId, action);
+              const statusMap = {
+                publish: { activity: `Mengesahkan & memublikasikan keputusan ${gLabel}`, status: 'Disahkan' },
+                unpublish: { activity: `Membatalkan publikasi keputusan ${gLabel}`, status: 'Dibatalkan' },
+                open: { activity: `Membuka sesi keputusan ${gLabel}`, status: 'Selesai' },
+                close: { activity: `Menutup sesi keputusan ${gLabel}`, status: 'Selesai' },
+                resolve: { activity: `Menetapkan hasil seri ${gLabel}`, status: 'Disahkan' },
+              };
+              auditMeta = statusMap[action];
             } else if (action === 'add_member' || action === 'remove_member') {
-              await changeMember(db, user, groupId, idValue(input, 'user_id'), action === 'remove_member');
+              const memberId = idValue(input, 'user_id');
+              await changeMember(db, user, groupId, memberId, action === 'remove_member');
+              auditMeta = {
+                activity: `${action === 'add_member' ? 'Menambah' : 'Mengeluarkan'} anggota (#${memberId}) pada ${gLabel}`,
+                status: 'Tersimpan',
+              };
             } else {
               throw new AccessError('Tindakan tidak ditemukan.');
             }
+            if (auditMeta) await logAudit(db, user, { action, ...auditMeta, groupId });
             req.session.notice = 'Perubahan berhasil disimpan.';
             return res.redirect(303, url('group', { id: groupId }));
           } else if (page === 'admin') {
+            const secTitle = adminSections()[section].title.toLowerCase();
             if (action === 'save') {
               await saveRecord(db, authClient, user, section, editId, input);
+              const itemName = typeof input.name === 'string' && input.name.trim() ? ` (${input.name.trim()})` : '';
+              await logAudit(db, user, {
+                action,
+                activity: `${editId ? 'Memperbarui' : 'Menambahkan'} data ${secTitle}${itemName}`,
+                status: 'Tersimpan',
+                groupId: section === 'kelompok' && editId ? Number(editId) : null,
+              });
             } else if (action === 'delete') {
               if (input.confirm !== '1') fail('confirm', 'Centang konfirmasi hapus terlebih dahulu.');
-              await deleteRecord(db, authClient, user, section, idValue(input, 'record_id'));
+              const recId = idValue(input, 'record_id');
+              await deleteRecord(db, authClient, user, section, recId);
+              await logAudit(db, user, {
+                action,
+                activity: `Menghapus data ${secTitle} (#${recId})`,
+                status: 'Dihapus',
+              });
             } else {
               throw new AccessError('Tindakan tidak ditemukan.');
             }
@@ -237,10 +276,21 @@ async function handleApp(req, res) {
     const extra = {};
     if (view === 'dashboard') {
       const accessible = await visibleGroups(db, user);
+      const accessibleIds = new Set(accessible.map((g) => Number(g.id)));
       extra.groups = [...accessible].reverse().slice(0, 8);
       const stats = {};
       for (const g of accessible) stats[g.status] = (stats[g.status] || 0) + 1;
       extra.stats = stats;
+      const allLogs = await records(db, 'audit_logs');
+      extra.auditLogs = allLogs
+        .filter((log) => (
+          user.role === 'admin' ||
+          !log.group_id ||
+          accessibleIds.has(Number(log.group_id)) ||
+          Number(log.user_id) === Number(user.id)
+        ))
+        .sort((a, b) => Number(b.id) - Number(a.id))
+        .slice(0, 8);
     } else if (view === 'groups') {
       let accessible = await visibleGroups(db, user);
       const filter = typeof req.query.status === 'string' ? req.query.status : '';

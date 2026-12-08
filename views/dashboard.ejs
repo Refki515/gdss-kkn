@@ -8,4 +8,34 @@
 <dl class="stats"><div><dt>Kelompok KKN</dt><dd><%= fmt(Object.values(stats).reduce((a, b) => a + b, 0)) %></dd></div><div><dt>Konsensus siap</dt><dd><%= fmt(stats.open || 0) %></dd></div><div><dt>Keputusan disahkan</dt><dd><%= fmt(stats.published || 0) %></dd></div></dl>
 <section><div class="section-heading"><h2>Kelompok KKN</h2><span class="hint">Maksimal 8 kelompok</span></div>
 <%- include('group-list', { groups }) %></section>
+<section class="section-block" id="audit-trail">
+  <div class="section-heading">
+    <h2>Aktivitas Terbaru</h2>
+    <span class="hint">Menampilkan maksimal 8 catatan audit trail terbaru</span>
+  </div>
+  <% if (!auditLogs || !auditLogs.length) { %>
+    <div class="empty"><p>Belum ada catatan aktivitas yang tercatat.</p></div>
+  <% } else { %>
+    <%- tableStart('Log audit perubahan data, bobot, penilaian, dan persetujuan') %>
+    <thead>
+      <tr>
+        <th scope="col">Waktu</th>
+        <th scope="col">Pengguna / Peran</th>
+        <th scope="col">Aktivitas</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const log of auditLogs) { %>
+      <tr>
+        <td class="numeric"><%= formatDateTimeId(log.created_at) %> WIB</td>
+        <th scope="row"><%= log.user_name %><span class="cell-sub"><%= roleLabel(log.role) %></span></th>
+        <td><%= log.activity %></td>
+        <td><span class="status <%= ['Disahkan', 'Disetujui', 'Selesai'].includes(log.status) ? 'status-published' : '' %>"><%= log.status %></span></td>
+      </tr>
+      <% } %>
+    </tbody>
+    <%- tableEnd() %>
+  <% } %>
+</section>
 <div class="note"><h2>Alur Keputusan GDSS</h2><p>Penilaian 3 DM (DPL, LP2M, Mahasiswa) → Perhitungan TOPSIS Individual → Konsensus Metode Borda → Pengesahan Admin.</p></div>

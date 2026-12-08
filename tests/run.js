@@ -2,7 +2,7 @@
 
 const assert = require('node:assert');
 const { Topsis } = require('../lib/topsis');
-const { decimalValue, FormError } = require('../lib/helpers');
+const { decimalValue, FormError, logAudit } = require('../lib/helpers');
 const { assessGroup, criterionWeightForRole } = require('../lib/decision');
 
 let checks = 0;
@@ -96,4 +96,29 @@ check(
   'Pembacaan bobot kriteria berbeda per peran DM'
 );
 
-console.log(`${checks} pemeriksaan unit Node.js lulus.`);
+(async () => {
+  const savedLogs = [];
+  const mockLogDb = {
+    async transaction(fn) { return fn(); },
+    async nextId() { return savedLogs.length + 1; },
+    async create(col, id, data) { savedLogs.push({ col, id, data }); },
+  };
+  await logAudit(mockLogDb, { id: 2, name: 'DPL', role: 'dpl' }, {
+    action: 'assess',
+    activity: 'Mengirim penilaian TOPSIS pada KKN-01',
+    status: 'Selesai',
+    groupId: 1,
+  });
+  check(
+    savedLogs.length === 1 &&
+    savedLogs[0].col === 'audit_logs' &&
+    savedLogs[0].data.role === 'dpl' &&
+    savedLogs[0].data.status === 'Selesai' &&
+    savedLogs[0].data.group_id === 1,
+    'Pencatatan logAudit ke audit_logs'
+  );
+  console.log(`${checks} pemeriksaan unit Node.js lulus.`);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
