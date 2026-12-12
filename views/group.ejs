@@ -81,13 +81,25 @@
 <section class="section-block" id="borda-consensus">
   <div class="section-heading">
     <h2>Keputusan Kelompok (Metode Borda)</h2>
-    <span class="hint"><%= allDMComplete ? 'Konsensus 3 Decision Maker Lengkap' : 'Progres: Menunggu kelengkapan penilaian 3 Decision Maker' %></span>
+    <span class="hint"><%= !allDMComplete ? `Progres: Menunggu kelengkapan penilaian 3 Decision Maker (${dmCompletedCount}/3 selesai)` : (!bordaCalculated ? '3/3 Decision Maker Selesai · Siap Hitung Borda' : 'Konsensus 3 Decision Maker Lengkap') %></span>
   </div>
 
-  <% if (!bordaCalc || !bordaCalc.borda.length) { %>
-    <div class="empty">
-      <h3>Konsensus Belum Tersedia</h3>
-      <p>Hasil konsensus Borda akan dihitung otomatis setelah Decision Maker mengisi penilaian matriks.</p>
+  <% if (!allDMComplete) { %>
+    <div class="empty" id="borda">
+      <h3>Konsensus Borda Belum Tersedia</h3>
+      <p>Hasil Borda belum dihitung sebelum ketiga Decision Maker (DPL, Dosen LP2M, dan Ketua KKN) selesai menyimpan penilaian TOPSIS (<%= dmCompletedCount %>/3 selesai).</p>
+      <p class="hint">Tombol <strong>Hitung Hasil Konsensus Borda</strong> akan muncul untuk semua Decision Maker setelah penilaian lengkap 3/3.</p>
+    </div>
+  <% } else if (!bordaCalculated || !bordaCalc || !bordaCalc.borda.length) { %>
+    <div class="panel" id="borda">
+      <h3>Penilaian 3 Decision Maker Lengkap (3/3)</h3>
+      <p>Seluruh Decision Maker (DPL, Dosen LP2M, dan Ketua KKN) sudah menyimpan penilaian TOPSIS masing-masing. Klik tombol di bawah untuk menghitung dan menampilkan hasil konsensus Metode Borda kepada seluruh pihak.</p>
+      <% if (errors && errors.borda) { %><p class="field-error" role="alert"><%= errors.borda %></p><% } %>
+      <% if (group.status !== 'published') { %>
+        <%- postForm('calc_borda') %>
+        <button class="button" type="submit">Hitung Hasil Konsensus Borda</button>
+        </form>
+      <% } %>
     </div>
   <% } else { %>
     <%- tableStart('Rekapitulasi Poin Borda dan Keputusan Kelompok') %>
@@ -134,6 +146,9 @@
       <p class="eyebrow"><%= group.status === 'published' ? 'KEPUTUSAN KELOMPOK TELAH DISAHKAN' : 'REKOMENDASI KONSENSUS BORDA' %></p>
       <h3><%= winnerLoc.name || 'Desa Terpilih' %></h3>
       <p><%= winnerLoc.district || '' %> · Total <%= fmt(winner.total_points) %> Poin Borda (Nilai Borda: <%= fmt(winner.nilai_borda, 4) %>) · Rata-rata TOPSIS (<i>V<sub>i</sub></i>): <%= fmt(winner.avg_score, 4) %></p>
+      <% if (bordaCalculatedAt) { %>
+        <p class="hint">Hasil Borda dihitung<%= bordaByUser ? ` oleh ${bordaByUser.name}` : '' %> pada <%= formatDateTimeId(bordaCalculatedAt) %> WIB.</p>
+      <% } %>
       <% if (group.published_at) { %>
         <p class="hint">Disahkan oleh Administrator pada <%= formatDateTimeId(group.published_at) %> WIB.</p>
       <% } %>
@@ -156,7 +171,7 @@
           <dd><%= accMhs ? `✓ Disetujui (${formatShortDateId(accMhs)})` : 'Menunggu persetujuan' %></dd>
         </div>
       </dl>
-      <% if (isDM && allDMComplete && group.status !== 'published') { %>
+      <% if (isDM && allDMComplete && bordaCalculated && group.status !== 'published') { %>
         <% if (!myAcc) { %>
           <%- postForm('acc_borda') %>
           <button class="button" type="submit">Setujui Hasil Konsensus Borda</button>
@@ -166,8 +181,6 @@
           <button class="button secondary" type="submit">Batalkan Persetujuan Saya</button>
           </form>
         <% } %>
-      <% } else if (isDM && !allDMComplete) { %>
-        <p class="hint">Tombol persetujuan aktif setelah ketiga Decision Maker melengkapi penilaian TOPSIS.</p>
       <% } %>
     </div>
   <% } %>
@@ -175,15 +188,17 @@
   <% if (user.role === 'admin') { %>
     <div class="admin-controls" id="voting">
       <h3>Pengesahan Keputusan oleh Admin</h3>
-      <% if (group.status !== 'published') { %>
-        <p class="hint">Status persetujuan DM: <strong><%= accCount %> dari 3</strong> Decision Maker telah menyetujui hasil Borda.</p>
-        <%- postForm('publish') %><%- confirmField('Saya sudah memeriksa hasil konsensus Borda dari ketiga Decision Maker dan mengesahkan lokasi ini.', 'ratify-confirm') %>
-        <button class="button" type="submit">Sahkan &amp; Publikasikan Keputusan Kelompok</button>
-        </form>
-      <% } else { %>
+      <% if (group.status === 'published') { %>
         <p>Keputusan kelompok telah resmi disahkan dan dipublikasikan.</p>
         <%- postForm('unpublish') %><%- confirmField('Batalkan publikasi untuk membuka kembali proses penilaian.', 'unpublish-confirm') %>
         <button class="button secondary" type="submit">Batalkan Publikasi</button>
+        </form>
+      <% } else if (!allDMComplete || !bordaCalculated) { %>
+        <p class="hint">Pengesahan Admin terbuka setelah ketiga Decision Maker mengisi penilaian TOPSIS dan tombol <strong>Hitung Hasil Konsensus Borda</strong> dijalankan.</p>
+      <% } else { %>
+        <p class="hint">Status persetujuan DM: <strong><%= accCount %> dari 3</strong> Decision Maker telah menyetujui hasil Borda.</p>
+        <%- postForm('publish') %><%- confirmField('Saya sudah memeriksa hasil konsensus Borda dari ketiga Decision Maker dan mengesahkan lokasi ini.', 'ratify-confirm') %>
+        <button class="button" type="submit">Sahkan &amp; Publikasikan Keputusan Kelompok</button>
         </form>
       <% } %>
     </div>

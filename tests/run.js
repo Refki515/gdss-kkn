@@ -3,7 +3,7 @@
 const assert = require('node:assert');
 const { Topsis } = require('../lib/topsis');
 const { decimalValue, FormError, logAudit } = require('../lib/helpers');
-const { assessGroup, criterionWeightForRole } = require('../lib/decision');
+const { assessGroup, criterionWeightForRole, groupBordaCalculation, calcBorda, accBorda } = require('../lib/decision');
 
 let checks = 0;
 function check(cond, name) {
@@ -117,6 +117,77 @@ check(
     savedLogs[0].data.group_id === 1,
     'Pencatatan logAudit ke audit_logs'
   );
+
+  // Uji alur wajib 3 DM + tombol Borda + reset saat edit nilai
+  const store = {
+    users: [
+      { id: 2, name: 'DPL', role: 'dpl', disabled: false },
+      { id: 3, name: 'LP2M', role: 'lp2m', disabled: false },
+      { id: 4, name: 'Mhs', role: 'mahasiswa', disabled: false },
+    ],
+    periods: [{ id: 1, name: 'P1', locked_at: null }],
+    locations: [{ id: 1, period_id: 1, name: 'Desa A' }, { id: 2, period_id: 1, name: 'Desa B' }],
+    criteria: [
+      { id: 1, period_id: 1, name: 'K1', direction: 'benefit', weight: 60 },
+      { id: 2, period_id: 1, name: 'K2', direction: 'cost', weight: 40 },
+    ],
+    groups: [{
+      id: 1, period_id: 1, dpl_id: 2, lp2m_id: 3, leader_id: 4, lecturer_id: 2,
+      code: 'KKN-01', name: 'Grup 1', status: 'open',
+      borda_calculated_at: null, borda_calculated_by: null, borda_calculated_role: null,
+      acc_dpl: null, acc_lp2m: null, acc_mahasiswa: null,
+    }],
+    members: [{ id: '1-4', period_id: 1, group_id: 1, user_id: 4 }],
+    assessments: [],
+  };
+  const memDb = {
+    async transaction(fn) { return fn(); },
+    async all(col) { return store[col] || []; },
+    async get(col, id) { return (store[col] || []).find((r) => String(r.id) === String(id)) || null; },
+    set(col, id, data) {
+      const idx = store[col].findIndex((r) => String(r.id) === String(id));
+      if (idx >= 0) store[col][idx] = { ...data, id: store[col][idx].id };
+      else store[col].push({ ...data, id });
+    },
+  };
+  const sampleScores = { scores: { 1: { 1: 80, 2: 10 }, 2: { 1: 90, 2: 20 } } };
+  await assessGroup(memDb, store.users[2], 1, sampleScores);
+  await assessGroup(memDb, store.users[1], 1, sampleScores);
+
+  const partial = await groupBordaCalculation(memDb, store.groups[0]);
+  check(
+    partial.completed_count === 2 && !partial.is_complete && !partial.is_calculated && partial.borda.length === 0,
+    '2 DM belum cukup: tidak ada hasil Borda parsial'
+  );
+  await assert.rejects(() => calcBorda(memDb, store.users[2], 1), FormError);
+  check(true, 'Tombol Borda ditolak saat belum 3 DM mengisi');
+
+  await assessGroup(memDb, store.users[0], 1, sampleScores);
+  const beforeBtn = await groupBordaCalculation(memDb, store.groups[0]);
+  check(
+    beforeBtn.completed_count === 3 && beforeBtn.is_complete && !beforeBtn.is_calculated && beforeBtn.borda.length === 0,
+    '3 DM lengkap namun Borda belum muncul sebelum tombol Borda ditekan'
+  );
+  await assert.rejects(() => accBorda(memDb, store.users[2], 1), FormError);
+  check(true, 'ACC Borda ditolak sebelum tombol Borda dijalankan');
+
+  await calcBorda(memDb, store.users[2], 1);
+  const afterBtn = await groupBordaCalculation(memDb, store.groups[0]);
+  check(
+    afterBtn.is_complete && afterBtn.is_calculated && afterBtn.borda.length === 2 && Boolean(store.groups[0].borda_calculated_at),
+    'Hasil Borda aktif untuk semua DM setelah tombol Borda ditekan'
+  );
+
+  await accBorda(memDb, store.users[1], 1);
+  check(Boolean(store.groups[0].acc_lp2m), 'ACC Borda berhasil setelah Borda dihitung');
+
+  await assessGroup(memDb, store.users[0], 1, { scores: { 1: { 1: 85, 2: 10 }, 2: { 1: 90, 2: 20 } } });
+  const afterEdit = await groupBordaCalculation(memDb, store.groups[0]);
+  check(
+    !store.groups[0].borda_calculated_at && !store.groups[0].acc_lp2m && !afterEdit.is_calculated && afterEdit.borda.length === 0,
+    'Edit nilai reset hasil Borda dan persetujuan DM'
+  );
+
   console.log(`${checks} pemeriksaan unit Node.js lulus.`);
 })().catch((err) => {
   console.error(err);

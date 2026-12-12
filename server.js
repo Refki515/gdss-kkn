@@ -13,7 +13,7 @@ const {
   records, findRecord, freshActor, getGroup, visibleGroups, groupMembers, logAudit,
 } = require('./lib/helpers');
 const {
-  groupDmCalculations, groupBordaCalculation, assessGroup, accBorda,
+  groupDmCalculations, groupBordaCalculation, assessGroup, calcBorda, accBorda,
   voteGroup, changeVoting,
 } = require('./lib/decision');
 const {
@@ -193,6 +193,9 @@ async function handleApp(req, res) {
             if (action === 'assess') {
               await assessGroup(db, user, groupId, input);
               auditMeta = { activity: `Mengirim penilaian TOPSIS pada ${gLabel}`, status: 'Selesai' };
+            } else if (action === 'calc_borda') {
+              await calcBorda(db, user, groupId);
+              auditMeta = { activity: `Menghitung hasil konsensus Borda pada ${gLabel}`, status: 'Selesai' };
             } else if (action === 'acc_borda' || action === 'cancel_acc_borda') {
               await accBorda(db, user, groupId, action === 'cancel_acc_borda');
               auditMeta = action === 'acc_borda'
@@ -318,7 +321,11 @@ async function handleApp(req, res) {
       const statusMhs = Boolean(dmCalcs.mahasiswa && dmCalcs.mahasiswa.calculation);
       const statusLP2M = Boolean(dmCalcs.lp2m && dmCalcs.lp2m.calculation);
       const statusDPL = Boolean(dmCalcs.dpl && dmCalcs.dpl.calculation);
+      const dmCompletedCount = (statusMhs ? 1 : 0) + (statusLP2M ? 1 : 0) + (statusDPL ? 1 : 0);
       const allDMComplete = statusMhs && statusLP2M && statusDPL;
+      const bordaCalculated = Boolean(bordaCalc && bordaCalc.is_calculated);
+      const bordaByUser = group.borda_calculated_by ? await findRecord(db, 'users', group.borda_calculated_by) : null;
+      const bordaCalculatedAt = group.borda_calculated_at || null;
       const dplUser = await findRecord(db, 'users', group.dpl_id ?? group.lecturer_id ?? 0);
       const lp2mUser = await findRecord(db, 'users', group.lp2m_id ?? 0);
       const leaderUser = await findRecord(db, 'users', group.leader_id ?? 0);
@@ -356,7 +363,8 @@ async function handleApp(req, res) {
 
       Object.assign(extra, {
         bordaCalc, dmCalcs, members, locations, criteria, locationMap,
-        isDM, myCalc, statusMhs, statusLP2M, statusDPL, allDMComplete,
+        isDM, myCalc, statusMhs, statusLP2M, statusDPL, dmCompletedCount, allDMComplete,
+        bordaCalculated, bordaByUser, bordaCalculatedAt,
         dplUser, lp2mUser, leaderUser, stored,
         accDpl, accLp2m, accMhs, accCount, myAcc, availableStudents,
       });
